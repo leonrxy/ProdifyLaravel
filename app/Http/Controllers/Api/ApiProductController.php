@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Traits\ApiResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 class ApiProductController extends Controller
@@ -45,28 +46,34 @@ class ApiProductController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => 'required|string',
+            'description' => 'required|string',
             'price' => 'required|numeric',
-            'status' => 'required|string|in:active,draft,inactive',
-            'stock' => 'required|integer',
             'photo' => 'required|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
+            'display_start' => 'nullable|date',
+            'display_end' => 'nullable|date',
+            'status' => 'required|string',
+            'stock' => 'required|integer',
         ]);
 
         $photoPath = $request->file('photo')->store('products', 'public');
 
-        $product = Product::create([
-            'name' => $request->name,
-            'description' => $request->description,
-            'price' => $request->price,
-            'status' => $request->status,
-            'stock' => $request->stock,
-            'photo_url' => Storage::url($photoPath),
-            'admin' => $request->admin,
-            'display_start' => $request->display_start,
-            'display_end' => $request->display_end,
+        $data = $request->only([
+            'name',
+            'description',
+            'price',
+            'display_start',
+            'display_end',
+            'status',
+            'stock'
         ]);
 
-        return $this->successResponse($product, 'Product created successfully', 201);
+        $data['photo_url'] = $photoPath;
+        $data['admin_id'] = Auth::id();
+
+        Product::create($data);
+
+        return $this->successResponse($data, 'Product created successfully', 201);
     }
 
     public function update(Request $request, $id)
@@ -78,25 +85,27 @@ class ApiProductController extends Controller
         }
 
         $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => 'required|string',
+            'description' => 'required|string',
             'price' => 'required|numeric',
-            'status' => 'required|string|in:active,draft,inactive',
-            'stock' => 'required|integer',
             'photo' => 'nullable|image|mimes:jpeg,png,jpg,gif,svg|max:2048',
+            'display_start' => 'nullable|date',
+            'display_end' => 'nullable|date',
+            'status' => 'required|string',
+            'stock' => 'required|integer',
         ]);
 
+        $data = $request->except('photo');
+
         if ($request->hasFile('photo')) {
-            if ($product->photo_url) {
-                $photoPath = str_replace('/storage/', '', $product->photo_url);
-                Storage::delete($photoPath);
+            if ($product->photo_url && Storage::disk('public')->exists($product->photo_url)) {
+                Storage::disk('public')->delete($product->photo_url);
             }
-
             $photoPath = $request->file('photo')->store('products', 'public');
-            $product->photo_url = Storage::url($photoPath);
+            $data['photo_url'] = $photoPath;
         }
-
-        $product->update($request->except(['photo']));
-
+        $data['admin_id'] = Auth::id();
+        $product->update($data);
         return $this->successResponse($product, 'Product updated successfully');
     }
 
@@ -108,11 +117,9 @@ class ApiProductController extends Controller
             return $this->errorResponse('Product not found', 404);
         }
 
-        if ($product->photo_url) {
-            $photoPath = str_replace('/storage/', '', $product->photo_url);
-            Storage::delete($photoPath);
+        if ($product->photo_url && Storage::disk('public')->exists($product->photo_url)) {
+            Storage::disk('public')->delete($product->photo_url);
         }
-
         $product->delete();
 
         return $this->successResponse(null, 'Product deleted successfully');
