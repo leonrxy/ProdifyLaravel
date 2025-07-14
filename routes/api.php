@@ -11,6 +11,12 @@ Route::group(['prefix' => 'auth'], function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [ApiAuthController::class, 'logout']);
     });
+    Route::post('/register', [ApiAuthController::class, 'register']);
+    // ✅ Route untuk kirim ulang verifikasi
+    Route::post('/email/verification-notification', [
+        ApiAuthController::class,
+        'sendVerificationEmail'
+    ])->middleware(['role:user', 'throttle:6,1'])->name('verification.send');
 });
 
 Route::group(['middleware' => 'role:superadmin,admin,user'], function () {

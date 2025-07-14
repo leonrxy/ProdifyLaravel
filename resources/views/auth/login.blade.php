@@ -45,8 +45,7 @@
                 <a href="{{ route('password.forgot') }}" class="text-sm text-indigo-600 hover:underline">Forgot
                     password?</a>
             </div>
-            <button type="submit"
-                id="login-button"
+            <button type="submit" id="login-button"
                 class="w-full py-2 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg shadow transition">
                 Sign In
             </button>
@@ -95,22 +94,20 @@
                 const data = await response.json();
 
                 if (response.ok) {
+                    buttonForm.innerText = 'Login successful. Redirecting...';
                     setTimeout(() => {
                         window.location.href = data.redirect;
-                    }, 100);
-                    // successBox.classList.remove('hidden');
-                    // successBox.innerText = data.message || 'Login berhasil';
+                    }, 1000);
                 } else {
                     throw new Error(data.message || 'Login gagal');
                 }
             }).catch(err => {
                 errorBox.innerText = err.message;
                 errorBox.classList.remove('hidden');
-            }).finally(() => {
                 buttonForm.innerText = buttonFormTxt;
-                buttonForm.disabled = false;
                 buttonForm.classList.remove('cursor-not-allowed');
-            });
+                buttonForm.disabled = false;
+            }).finally(() => {});
         });
     </script>
 </body>

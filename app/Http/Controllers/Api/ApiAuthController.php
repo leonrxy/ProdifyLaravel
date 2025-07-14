@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\SendEmailVerification;
+use App\Models\Role;
 use Illuminate\Http\Request;
 use App\Models\User;
 use App\Traits\ApiResponse;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Hash;
 
 class ApiAuthController extends Controller
@@ -50,5 +53,40 @@ class ApiAuthController extends Controller
         $request->user()->currentAccessToken()->delete();
 
         return $this->successResponse([], 'Logout successful');
+    }
+
+    public function register(Request $request)
+    {
+        $request->validate([
+            'name' => 'required|string',
+            'email' => 'required|email|unique:users',
+            'password' => 'required|string|min:6',
+        ]);
+
+        $user = User::create([
+            'name' => $request->name,
+            'email' => $request->email,
+            'password' => bcrypt($request->password),
+            'role_id' => Role::where('name', 'user')->first()->id,
+        ]);
+
+        SendEmailVerification::dispatch($user)->onQueue('emails');
+
+        $token = $user->createToken('API Token')->plainTextToken;
+
+        return response()->json([
+            'message' => 'Silakan cek email untuk verifikasi.',
+            'token' => $token,
+        ]);
+    }
+
+    public function sendVerificationEmail(Request $request)
+    {
+        if (!$request->user()->hasVerifiedEmail()) {
+            SendEmailVerification::dispatch($request->user())->onQueue('emails');
+            return $this->successResponse([], 'Email verification sent.');
+        }
+
+        return $this->errorResponse('Email already verified.', 400);
     }
 }
